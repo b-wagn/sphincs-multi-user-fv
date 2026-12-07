@@ -1,5 +1,5 @@
 import Sphincs.Proof.Cover.ForestSlots
-import Sphincs.Proof.Cover.MomentBound
+import Sphincs.Proof.Cover.Certificate
 import Sphincs.Proof.Cover.Relations
 
 /-!
@@ -243,16 +243,15 @@ theorem selectionMean_le_momentTable (T ℓ j : ℕ) :
     push_cast
     exact pow_le_one₀ h0 h1
 
-/-- **The forest among `2^ν` users**, from a table that lies above the moments of its levels. -/
-theorem coverMax_le_of_table (T : ℕ) (table : List (List (ℕ × ℕ))) (L₀ P₀ : ℕ)
-    (htable : ∀ ℓ < L₀, ∀ j < P₀, momentTable T ℓ (j + 1) ≤ tableMoment table ℓ (j + 1))
-    (h b ν r : ℕ) (θ : ℚ) (σ pb pt L : ℕ) (hθ : 0 < θ) (hσ : 0 < σ)
-    (hx : r < (L + 2) * 2 ^ b) (hL : L < L₀) (hp : max pb pt ≤ P₀) {q : ℚ}
-    (hq : momentBound (tableMoment table) h b ν r θ σ pb pt L ≤ q) :
+/-- **The forest among `2^ν` users**, from a table that lies above its moments and a
+certificate. -/
+theorem coverMax_le {T : ℕ} {table : List (List (ℕ × ℕ))}
+    (htable : TableAbove (momentTable T) table) {h b ν r : ℕ} {t : Tuning} {q : ℚ}
+    (hc : Certificate table h b ν r t q) :
     coverMax (LeanSphincs.Forest.Covers (T := T)) h b (2 ^ ν) r ≤ ENNReal.ofReal (q : ℝ) := by
   have : Nonempty Mark := ⟨markEquiv.symm default⟩
-  exact coverMax_le_momentBound_table _ LeanSphincs.Forest.covers_mono (momentTable T)
-    (selectionMean_le_momentTable T) table L₀ P₀ htable h b ν r θ σ pb pt L hθ hσ hx hL hp hq
+  exact coverMax_le_of_certificate _ LeanSphincs.Forest.covers_mono (momentTable T)
+    (selectionMean_le_momentTable T) htable hc
 
 end Forest
 

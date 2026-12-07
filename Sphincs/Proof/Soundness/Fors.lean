@@ -1,7 +1,7 @@
 import Sphincs.Proof.Correctness.Fors
 import Sphincs.Proof.Soundness.Fold
 import Sphincs.Proof.Soundness.FewTime
-import Sphincs.Statements.Cover
+import Sphincs.Proof.Cover.Covered
 
 /-!
 # A FORS signature that reaches the key of its instance

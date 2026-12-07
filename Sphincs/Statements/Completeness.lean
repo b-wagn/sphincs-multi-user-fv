@@ -1,37 +1,156 @@
-import Sphincs.Statements.Cover
-import Sphincs.Scheme.LeanSphincs.Scheme
+import Sphincs.Proof.Completeness.Schemes
 
 /-!
-# The bound on failures of the signer
+# Completeness
 
-The signer returns `⊥` when one of its two searches runs out of attempts: the walk of the
-randomizers, which looks for an index in the kept subtree, or the counters of a WOTS+C key, which
-look for digits that sum to `T`. `completenessError` bounds the probability, over the random
-oracle, that there is a key and a message at all for which a search fails. It does not depend on
-the number of users or on what an adversary asks.
+In the game of `Model/Completeness.lean` the scheme fails if some signing request is answered by
+`⊥` or by a signature that does not verify. For every valid shape `p` of the key under one of
+the two codes of sphincs.art, with FORS or with the forest, for every number of users and every
+adversary, whatever its numbers of signing requests and of hash calls, this happens with
+probability
+
+* at most `2^-245000` for a key that keeps every index (`fors_complete_full`,
+  `forest_complete_full`);
+* at most `2^-64000` for a key with at most 16 pruned levels (`fors_complete_pruned`,
+  `forest_complete_pruned`).
+
+The error comes from `⊥` alone: a signature that the signer returns verifies, under every hash
+function (`verify_sign_fors`, `verify_sign_forest`), so in the game no signature of the signing
+oracle is rejected (`rejectionProbability_fors`, `rejectionProbability_forest`).
+
+That the signer rarely returns `⊥` is a property of the random oracle alone. The signer returns
+`⊥` only when the walk of its randomizers or the counters of a WOTS+C key run out of attempts.
+With overwhelming probability over the oracle there is no key, message and walk without a
+candidate in the kept subtree, and no message of a WOTS+C key without a counter. Then no
+adversary can find a request that fails.
+
+The bound behind the numbers (`completenessError`, `Proof/Completeness/Error.lean`) counts every
+walk, of which there are `2^768`. It says nothing for a key with 23 or more pruned levels.
+
+The two codes of sphincs.art: 64 digits below 4 with sum 128, and 32 digits below 16 with sum
+301.
 -/
 
 open scoped ENNReal
 
 namespace Sphincs.LeanSphincs
 
-/-- The probability that a counter of WOTS+C encodes: the fraction of the 16-byte hashes whose
-digits sum to `T`. -/
-noncomputable def encodeProb (p : Params) : ℝ≥0∞ :=
-  Cover.average fun digest : Digest =>
-    if ∑ i, WotsC.digits p digest i = p.targetSum then 1 else 0
+variable {p : Params}
 
-/-- The bound on the probability that some signing request fails, for a few-time signature whose
-keys have `keyBytes` bytes:
+/-! ## The completeness error -/
 
-* `2^768 · (1 - 2^b / 2^h) ^ attemptLimit`: there are a key, a message, a start and an odd step
-  whose walk of `attemptLimit` randomizers finds no index in the kept subtree. A candidate lands
-  with probability `2^b / 2^h`, and there are at most `2^768` walks;
-* `(256^64 + 256^(48 + keyBytes)) · (1 - encodeProb) ^ counterLimit`: there are a parameter, an
-  address and a message, a node of 16 bytes or the key of an instance, none of whose
-  `counterLimit` counters encodes. -/
-noncomputable def completenessError (p : Params) (keyBytes : ℕ) : ℝ≥0∞ :=
-  2 ^ 768 * (1 - 2 ^ p.keptHeight / 2 ^ p.totalHeight) ^ attemptLimit +
-    (256 ^ 64 + 256 ^ (48 + keyBytes)) * (1 - encodeProb p) ^ WotsC.counterLimit
+/-- **A key that keeps every index**: completeness error `2^-245000`, with FORS. -/
+theorem fors_complete_full (hp : p.Valid)
+    (hcode : (p.winternitzBits = 2 ∧ p.chains = 64 ∧ p.targetSum = 128) ∨
+      (p.winternitzBits = 4 ∧ p.chains = 32 ∧ p.targetSum = 301))
+    (hfull : p.keptHeight = p.totalHeight) (k a : ℕ) :
+    Completeness.HasCompletenessError (scheme p (fors k a)) fun _ _ _ => 1 / 2 ^ 245000 :=
+  hasCompletenessError_mono (fors_complete hp k a) fun _ _ _ =>
+    completenessError_le_of_full hfull (encodeProb_ge hp hcode) (by norm_num)
+
+/-- **A key with at most 16 pruned levels**: completeness error `2^-64000`, with FORS. -/
+theorem fors_complete_pruned (hp : p.Valid)
+    (hcode : (p.winternitzBits = 2 ∧ p.chains = 64 ∧ p.targetSum = 128) ∨
+      (p.winternitzBits = 4 ∧ p.chains = 32 ∧ p.targetSum = 301))
+    (hgap : p.totalHeight ≤ p.keptHeight + 16) (k a : ℕ) :
+    Completeness.HasCompletenessError (scheme p (fors k a)) fun _ _ _ => 1 / 2 ^ 64000 :=
+  hasCompletenessError_mono (fors_complete hp k a) fun _ _ _ =>
+    completenessError_le_of_pruned hgap (encodeProb_ge hp hcode) (by norm_num)
+
+/-- **A key that keeps every index**: completeness error `2^-245000`, with the forest. -/
+theorem forest_complete_full (hp : p.Valid)
+    (hcode : (p.winternitzBits = 2 ∧ p.chains = 64 ∧ p.targetSum = 128) ∨
+      (p.winternitzBits = 4 ∧ p.chains = 32 ∧ p.targetSum = 301))
+    (hfull : p.keptHeight = p.totalHeight) {T : ℕ} (hT : T ≤ 64) :
+    Completeness.HasCompletenessError (scheme p (forest T)) fun _ _ _ => 1 / 2 ^ 245000 :=
+  hasCompletenessError_mono (forest_complete hp T) fun _ _ _ =>
+    completenessError_le_of_full hfull (encodeProb_ge hp hcode) (by omega)
+
+/-- **A key with at most 16 pruned levels**: completeness error `2^-64000`, with the forest. -/
+theorem forest_complete_pruned (hp : p.Valid)
+    (hcode : (p.winternitzBits = 2 ∧ p.chains = 64 ∧ p.targetSum = 128) ∨
+      (p.winternitzBits = 4 ∧ p.chains = 32 ∧ p.targetSum = 301))
+    (hgap : p.totalHeight ≤ p.keptHeight + 16) {T : ℕ} (hT : T ≤ 64) :
+    Completeness.HasCompletenessError (scheme p (forest T)) fun _ _ _ => 1 / 2 ^ 64000 :=
+  hasCompletenessError_mono (forest_complete hp T) fun _ _ _ =>
+    completenessError_le_of_pruned hgap (encodeProb_ge hp hcode) (by omega)
+
+/-! ## A signature that the signer returns verifies -/
+
+/-- Under every hash function, with FORS. -/
+theorem verify_sign_fors (hp : p.Valid) (k a : ℕ) (H : HashFun) (seed : Seed) (message : Message)
+    {signature : Signature p (fors k a)}
+    (h : eval H (sign p (fors k a) (eval H (keygenFromSeed p seed)).2 message) = some signature) :
+    eval H (verify p (fors k a) (eval H (keygenFromSeed p seed)).1 message signature) = true :=
+  eval_verify_sign_keygenFromSeed H p _ hp (fors_correct k a) seed message h
+
+/-- Under every hash function, with the forest. -/
+theorem verify_sign_forest (hp : p.Valid) (T : ℕ) (H : HashFun) (seed : Seed) (message : Message)
+    {signature : Signature p (forest T)}
+    (h : eval H (sign p (forest T) (eval H (keygenFromSeed p seed)).2 message) = some signature) :
+    eval H (verify p (forest T) (eval H (keygenFromSeed p seed)).1 message signature) = true :=
+  eval_verify_sign_keygenFromSeed H p _ hp (forest_correct T) seed message h
+
+/-- In the game, no signature of the signing oracle is rejected, with FORS. -/
+theorem rejectionProbability_fors (hp : p.Valid) (k a : ℕ) {N : ℕ}
+    (adversary : Completeness.Adversary OracleWorld PublicKey Message (Signature p (fors k a)) N) :
+    Completeness.rejectionProbability (scheme p (fors k a)) adversary = 0 :=
+  rejectionProbability_eq_zero p hp (fors_correct k a) (fors_agrees k a) adversary
+
+/-- In the game, no signature of the signing oracle is rejected, with the forest. -/
+theorem rejectionProbability_forest (hp : p.Valid) (T : ℕ) {N : ℕ}
+    (adversary : Completeness.Adversary OracleWorld PublicKey Message (Signature p (forest T)) N) :
+    Completeness.rejectionProbability (scheme p (forest T)) adversary = 0 :=
+  rejectionProbability_eq_zero p hp (forest_correct T) (forest_agrees T) adversary
+
+/-! ## Axioms -/
+
+/-- info: 'Sphincs.LeanSphincs.fors_complete_full' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms fors_complete_full
+
+/-- info: 'Sphincs.LeanSphincs.fors_complete_pruned' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms fors_complete_pruned
+
+/-- info: 'Sphincs.LeanSphincs.forest_complete_full' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms forest_complete_full
+
+/-- info: 'Sphincs.LeanSphincs.forest_complete_pruned' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms forest_complete_pruned
+
+/-- info: 'Sphincs.LeanSphincs.verify_sign_fors' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms verify_sign_fors
+
+/-- info: 'Sphincs.LeanSphincs.verify_sign_forest' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms verify_sign_forest
+
+/-- info: 'Sphincs.LeanSphincs.rejectionProbability_fors' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms rejectionProbability_fors
+
+/-- info: 'Sphincs.LeanSphincs.rejectionProbability_forest' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms rejectionProbability_forest
 
 end Sphincs.LeanSphincs

@@ -6,10 +6,8 @@ import Sphincs.Proof.Cover.Weights
 
 `momentBound` evaluates `coverMax_le_of_levels` in rational arithmetic for any few-time scheme,
 from a table `m ℓ j` that bounds the `j`-th moment of the fraction that `ℓ` signatures cover.
-The threshold `θ` is free, and `t θ = σ / 64`.
-
-The moments of a scheme are costly to evaluate and enter many bounds. `tableMoment` reads them
-from a list of rounded values instead, which the kernel compares with the moments once.
+The threshold `θ` is free, and `t θ = σ / 64`. `Cover/Certificate.lean` evaluates it at tables
+of rounded moments.
 -/
 
 open scoped ENNReal
@@ -165,40 +163,5 @@ theorem coverMax_le_momentBound [Nonempty S] (covers : List S → S → Prop)
     exact mul_le_mul_of_nonneg_left (by linarith) hT
   · push_cast
     exact le_rfl
-
-/-! ## Tables of moments -/
-
-/-- The entry for level `ℓ` and moment `j` of a table: row `ℓ` holds for `j = 1, 2, …` a pair
-`(m, e)` that stands for `m / 2^e`. Outside the table the value is `1`. -/
-def tableMoment (table : List (List (ℕ × ℕ))) (ℓ j : ℕ) : ℚ :=
-  match (table.getD ℓ []).getD (j - 1) (1, 0) with
-  | (m, e) => m / 2 ^ e
-
-/-- A pair `(m, e)` with `q ≤ m / 2^e` and `m` of about 48 bits, for `0 ≤ q`. -/
-def roundUp (q : ℚ) : ℕ × ℕ :=
-  let e := 48 + q.den.log2 - q.num.natAbs.log2
-  ((q.num.natAbs * 2 ^ e + q.den - 1) / q.den, e)
-
-/-- The table of the moments `m ℓ j` for `ℓ ≤ L` and `1 ≤ j ≤ P`, rounded up. No proof uses this
-function: it writes the tables, and the kernel compares what it wrote with the moments. -/
-def roundedTable (m : ℕ → ℕ → ℚ) (L P : ℕ) : List (List (ℕ × ℕ)) :=
-  (List.range (L + 1)).map fun ℓ => (List.range P).map fun j => roundUp (m ℓ (j + 1))
-
-/-- **`momentBound` at a table** that lies above the moments `m` of the scheme. -/
-theorem coverMax_le_momentBound_table [Nonempty S] (covers : List S → S → Prop)
-    (hmono : ∀ L L' s, L ⊆ L' → covers L s → covers L' s) (m : ℕ → ℕ → ℚ)
-    (hm : ∀ ℓ j, selectionMean ℓ (fun O => instanceFraction covers O ^ j) ≤ (m ℓ j : ℝ))
-    (table : List (List (ℕ × ℕ))) (L₀ P₀ : ℕ)
-    (htable : ∀ ℓ < L₀, ∀ j < P₀, m ℓ (j + 1) ≤ tableMoment table ℓ (j + 1))
-    (h b ν r : ℕ) (θ : ℚ) (σ pb pt L : ℕ) (hθ : 0 < θ) (hσ : 0 < σ)
-    (hx : r < (L + 2) * 2 ^ b) (hL : L < L₀) (hp : max pb pt ≤ P₀) {q : ℚ}
-    (hq : momentBound (tableMoment table) h b ν r θ σ pb pt L ≤ q) :
-    coverMax covers h b (2 ^ ν) r ≤ ENNReal.ofReal (q : ℝ) := by
-  refine (coverMax_le_momentBound covers hmono (tableMoment table) h b ν r θ σ pb pt L hθ hσ hx
-    fun ℓ hℓ j hj1 hj => ?_).trans (ENNReal.ofReal_le_ofReal (by exact_mod_cast hq))
-  obtain ⟨j, rfl⟩ : ∃ j' : ℕ, j = j' + 1 := ⟨j - 1, by omega⟩
-  have hle : ((m ℓ (j + 1) : ℚ) : ℝ) ≤ ((tableMoment table ℓ (j + 1) : ℚ) : ℝ) := by
-    exact_mod_cast htable ℓ (by omega) j (by omega)
-  exact (hm ℓ (j + 1)).trans hle
 
 end Sphincs.Cover

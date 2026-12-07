@@ -1,4 +1,4 @@
-import Sphincs.Statements.Cover
+import Sphincs.Proof.Cover.Covered
 import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 import VCVio.EvalDist.Expectation
 

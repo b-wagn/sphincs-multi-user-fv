@@ -1,5 +1,5 @@
 import Sphincs.Proof.Cover.Hit
-import Sphincs.Proof.Cover.MomentBound
+import Sphincs.Proof.Cover.Certificate
 import Sphincs.Proof.Cover.Relations
 
 /-!
@@ -170,17 +170,15 @@ open LeanSphincs.Fors (Covers)
 /-- The moments of what `ℓ` signatures cover, for FORS with `k` trees of height `a`. -/
 def momentTable (k a ℓ j : ℕ) : ℚ := treeMoment a j ℓ ^ k
 
-/-- **FORS among `2^ν` users**, from a table that lies above the moments of its levels. -/
-theorem coverMax_le_of_table (k a : ℕ) (table : List (List (ℕ × ℕ))) (L₀ P₀ : ℕ)
-    (htable : ∀ ℓ < L₀, ∀ j < P₀, momentTable k a ℓ (j + 1) ≤ tableMoment table ℓ (j + 1))
-    (h b ν r : ℕ) (θ : ℚ) (σ pb pt L : ℕ) (hθ : 0 < θ) (hσ : 0 < σ)
-    (hx : r < (L + 2) * 2 ^ b) (hL : L < L₀) (hp : max pb pt ≤ P₀) {q : ℚ}
-    (hq : momentBound (tableMoment table) h b ν r θ σ pb pt L ≤ q) :
+/-- **FORS among `2^ν` users**, from a table that lies above its moments and a certificate. -/
+theorem coverMax_le {k a : ℕ} {table : List (List (ℕ × ℕ))}
+    (htable : TableAbove (momentTable k a) table) {h b ν r : ℕ} {t : Tuning} {q : ℚ}
+    (hc : Certificate table h b ν r t q) :
     coverMax (Covers (k := k) (a := a)) h b (2 ^ ν) r ≤ ENNReal.ofReal (q : ℝ) :=
-  coverMax_le_momentBound_table Covers LeanSphincs.Fors.covers_mono (momentTable k a)
+  coverMax_le_of_certificate Covers LeanSphincs.Fors.covers_mono (momentTable k a)
     (fun ℓ j => by
       rw [selectionMean_instanceFraction_pow]
       simp [momentTable])
-    table L₀ P₀ htable h b ν r θ σ pb pt L hθ hσ hx hL hp hq
+    htable hc
 
 end Sphincs.Cover.Fors

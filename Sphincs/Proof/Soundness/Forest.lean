@@ -2,7 +2,7 @@ import Sphincs.Proof.Correctness.Forest
 import Sphincs.Proof.Soundness.Fold
 import Sphincs.Proof.Soundness.WotsC
 import Sphincs.Proof.Soundness.FewTime
-import Sphincs.Statements.Cover
+import Sphincs.Proof.Cover.Covered
 
 /-!
 # A signature of the forest that reaches the key of its instance

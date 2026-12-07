@@ -2,7 +2,7 @@ import Sphincs.Proof.Completeness.Search
 import Sphincs.Proof.Completeness.Independent
 import Sphincs.Proof.Reduction.Walk
 import Sphincs.Proof.Reduction.ForsDigest
-import Sphincs.Statements.Completeness
+import Sphincs.Proof.Completeness.Error
 import Mathlib.Data.Set.Finite.List
 
 /-!

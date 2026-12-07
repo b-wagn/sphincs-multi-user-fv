@@ -1,4 +1,4 @@
-import Sphincs.Statements.Cover
+import Sphincs.Proof.Cover.Covered
 
 /-!
 # The cover relations of FORS and of the forest

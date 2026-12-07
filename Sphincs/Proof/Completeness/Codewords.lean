@@ -1,6 +1,6 @@
 import Sphincs.Proof.Soundness.WotsC
 import Sphincs.Proof.Infrastructure.Average
-import Sphincs.Statements.Completeness
+import Sphincs.Proof.Completeness.Error
 
 /-!
 # Counting the codewords of WOTS+C

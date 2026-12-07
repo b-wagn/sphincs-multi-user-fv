@@ -5,11 +5,11 @@ import Sphincs.Proof.Reduction.ForestShape
 # The number of hashes of a key
 
 The bound on the tables in which two users with the same parameter are not told apart counts
-the hashes of one key. A key of total height `h` has fewer than `2^(h+1)` WOTS+C keys
-(`card_keyAt_le`); each has `2^32` encodings, one per counter, and fewer than `2^15` other
-hashes. With the hashes of the trees and of the instances of the few-time signature, of which
-FORS has at most `3 · 2^32 + 1` and the forest fewer than `2^16`, twice the number of hashes of
-a key is at most `2^(h+36)` (`count_le`).
+the hashes of one key. A key has `keyCount` WOTS+C keys, `2^h` under one layer and fewer than
+`2^(h+1)` under any number of layers; each has `2^32` encodings, one per counter, and fewer than
+`2^15` other hashes. With the hashes of the trees and of the instances of the few-time
+signature, a key has at most `Params.hashes` hashes (`count_le`): about `2^(h+32)` under one
+layer, and fewer than `2^(h+35)` for every valid key (`Params.Valid.hashes_le`).
 -/
 
 namespace Sphincs.LeanSphincs
@@ -55,9 +55,12 @@ theorem Params.Valid.keyBits_le (hp : p.Valid) {l : ℕ} (hl : l < p.layers) :
     omega
   · omega
 
-theorem card_keyAt (p : Params) :
-    Fintype.card (KeyAt p) = ∑ l : Fin p.layers, 2 ^ p.treeBits l * 2 ^ p.layerHeight l := by
-  unfold instFintypeKeyAt
+/-- The WOTS+C keys of a key, one for every leaf of every layer: `2^h` under one layer. -/
+def Params.keyCount (p : Params) : ℕ :=
+  ∑ l : Fin p.layers, 2 ^ p.treeBits l * 2 ^ p.layerHeight l
+
+theorem card_keyAt (p : Params) : Fintype.card (KeyAt p) = p.keyCount := by
+  unfold instFintypeKeyAt Params.keyCount
   rw [Fintype.ofEquiv_card]
   simp only [Fintype.card_sigma, Fintype.card_fin, Finset.sum_const, Finset.card_univ,
     smul_eq_mul]
@@ -65,6 +68,7 @@ theorem card_keyAt (p : Params) :
 /-- **A key of total height `h` has at most `2^(h+1)` WOTS+C keys.** -/
 theorem card_keyAt_le (hp : p.Valid) : Fintype.card (KeyAt p) ≤ 2 ^ (p.totalHeight + 1) := by
   rw [card_keyAt]
+  unfold Params.keyCount
   calc ∑ l : Fin p.layers, 2 ^ p.treeBits l * 2 ^ p.layerHeight l
       ≤ ∑ l : Fin p.layers, 2 ^ p.totalHeight / 2 ^ l.val := Finset.sum_le_sum fun l _ => by
         have hb := hp.keyBits_le l.isLt
@@ -78,14 +82,15 @@ theorem card_keyAt_le (hp : p.Valid) : Fintype.card (KeyAt p) ≤ 2 ^ (p.totalHe
 
 /-! ## The hashes of the hypertree -/
 
-/-- **The hypertree of a key has at most `2^(h+1) · (2^32 + 32706) + 65` hashes.** -/
-theorem card_hnode_le (hp : p.Valid) :
-    Fintype.card (HNode p) ≤ 2 ^ (p.totalHeight + 1) * (2 ^ 32 + 32706) + 65 := by
-  have hK := card_keyAt_le hp
+/-- **The hypertree of a key has at most `2^32 + 32706` hashes per WOTS+C key, and 65.** -/
+theorem card_hnode_le_keyCount (hp : p.Valid) :
+    Fintype.card (HNode p) ≤ p.keyCount * (2 ^ 32 + 32706) + 65 := by
+  rw [← card_keyAt]
   have htree : ∑ x : Fin p.layers, 2 ^ p.treeBits x.val *
       ∑ z : Fin (p.nodeHeight x.val), 2 ^ (p.layerHeight x.val - (z.val + 1)) ≤
       Fintype.card (KeyAt p) := by
     rw [card_keyAt]
+    unfold Params.keyCount
     exact Finset.sum_le_sum fun x _ =>
       Nat.mul_le_mul_left _ (sum_pow_sub_le (hp.nodeHeight_le x.val))
   have hchains := hp.chains_le
@@ -99,8 +104,6 @@ theorem card_hnode_le (hp : p.Valid) :
   have h2 : Fintype.card (KeyAt p) * (p.chains * (p.chainLength - 1)) ≤
       Fintype.card (KeyAt p) * (128 * 255) :=
     Nat.mul_le_mul_left _ (Nat.mul_le_mul hchains (by omega))
-  have h3 : Fintype.card (KeyAt p) * (2 ^ 32 + 32706) ≤
-      2 ^ (p.totalHeight + 1) * (2 ^ 32 + 32706) := Nat.mul_le_mul_right _ hK
   unfold instFintypeHNode
   rw [Fintype.ofEquiv_card]
   simp only [Fintype.card_sum, Fintype.card_sigma, Fintype.card_fin, Finset.sum_const,
@@ -134,21 +137,39 @@ theorem card_sepSet_add_le (S : Shape (2 ^ p.treeBits 0) (2 ^ p.layerHeight 0)) 
   unfold sepSet
   omega
 
-/-- **Twice the number of hashes of a key is at most `2^(h+36)`**, for a few-time signature
-with at most `3 · 2^32 + 1` hashes per instance. -/
-theorem count_le (hp : p.Valid) (S : Shape (2 ^ p.treeBits 0) (2 ^ p.layerHeight 0))
-    (hS : Fintype.card S.Idx ≤ 2 ^ p.totalHeight * (3 * 2 ^ 32 + 1)) :
-    2 + (sepSet p S).card + 2 * (Fintype.card (KeyAt p) * 2 ^ 32) ≤
-      2 ^ (p.totalHeight + 36) := by
+/-- A bound on the hashes of a key whose few-time signature has at most `nodes` hashes per
+instance: `2^32 + 32706` per WOTS+C key, 65, and `nodes` per instance. -/
+def Params.hashes (p : Params) (nodes : ℕ) : ℕ :=
+  p.keyCount * (2 ^ 32 + 32706) + 65 + 2 ^ p.totalHeight * nodes
+
+/-- **What the bound counts is at most twice the hashes of a key, and 2**: the halves in which
+two users are asked to differ, the two halves of every encoding, and the two seeds. -/
+theorem count_le (hp : p.Valid) (S : Shape (2 ^ p.treeBits 0) (2 ^ p.layerHeight 0)) {nodes : ℕ}
+    (hS : Fintype.card S.Idx ≤ 2 ^ p.totalHeight * nodes) :
+    2 + (sepSet p S).card + 2 * (Fintype.card (KeyAt p) * 2 ^ 32) ≤ 2 * p.hashes nodes + 2 := by
   have h1 := card_sepSet_add_le (p := p) S
-  have h2 := card_hnode_le hp
+  have h2 := card_hnode_le_keyCount hp
   have h3 : Fintype.card (Ix p S) = Fintype.card (HNode p) + Fintype.card S.Idx :=
     Fintype.card_sum
+  unfold Params.hashes
+  omega
+
+/-- **Every valid key has fewer than `2^(h+35)` hashes**, for a few-time signature with at most
+`3 · 2^32 + 1` hashes per instance. -/
+theorem Params.Valid.hashes_le (hp : p.Valid) {nodes : ℕ} (hn : nodes ≤ 3 * 2 ^ 32 + 1) :
+    2 * p.hashes nodes + 2 ≤ 2 ^ (p.totalHeight + 36) := by
+  have hK := card_keyAt_le hp
+  rw [card_keyAt] at hK
+  have h3 : p.keyCount * (2 ^ 32 + 32706) ≤ 2 ^ (p.totalHeight + 1) * (2 ^ 32 + 32706) :=
+    Nat.mul_le_mul_right _ hK
+  have h4 : 2 ^ p.totalHeight * nodes ≤ 2 ^ p.totalHeight * (3 * 2 ^ 32 + 1) :=
+    Nat.mul_le_mul_left _ hn
   have e1 : 2 ^ (p.totalHeight + 1) = 2 * 2 ^ p.totalHeight := by rw [pow_succ, mul_comm]
   have e36 : 2 ^ (p.totalHeight + 36) = 2 ^ 36 * 2 ^ p.totalHeight := by rw [pow_add, mul_comm]
   have hpos : 1 ≤ 2 ^ p.totalHeight := Nat.one_le_two_pow
-  rw [e1] at h2
+  rw [e1] at h3
   rw [e36]
+  unfold Params.hashes
   omega
 
 /-- The instances of a few-time signature under a key: at most `2^h`. -/
@@ -160,13 +181,11 @@ theorem Params.Valid.instances_le (hp : p.Valid) :
 
 /-! ## The hashes of FORS -/
 
-/-- An instance of FORS has at most `3 · 2^32 + 1` hashes. -/
-theorem Fors.card_node_le {k a : ℕ} (hv : Fors.Valid k a) :
-    Fintype.card (Fors.Node k a) ≤ 3 * 2 ^ 32 + 1 := by
+/-- An instance of FORS has at most `3 k 2^a + 1` hashes. -/
+theorem Fors.card_node_le (k a : ℕ) : Fintype.card (Fors.Node k a) ≤ 3 * (k * 2 ^ a) + 1 := by
   have hsum : ∑ x : Fin (a + 1), 2 ^ (a - x.val) ≤ 2 ^ (a + 1) := by
     have h := sum_pow_sub_le (n := a + 1) (H := a + 1) le_rfl
     simpa [Nat.add_sub_add_right] using h
-  have hn := hv.nodes_le
   have hhalf : k * 2 ^ (a - 1) ≤ k * 2 ^ a :=
     Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by norm_num) (by omega))
   have hfull : k * ∑ x : Fin (a + 1), 2 ^ (a - x.val) ≤ k * 2 ^ (a + 1) :=
@@ -182,10 +201,11 @@ theorem Fors.card_node_le {k a : ℕ} (hv : Fors.Valid k a) :
 
 theorem Fors.card_shape_idx_le (hp : p.Valid) {k a : ℕ} (hv : Fors.Valid k a)
     (htrees : 2 ^ p.treeBits 0 ≤ 2 ^ 96) (hleaves : 2 ^ p.layerHeight 0 ≤ 2 ^ 32) :
-    Fintype.card (Fors.shape hv htrees hleaves).Idx ≤ 2 ^ p.totalHeight * (3 * 2 ^ 32 + 1) := by
+    Fintype.card (Fors.shape hv htrees hleaves).Idx ≤
+      2 ^ p.totalHeight * (3 * (k * 2 ^ a) + 1) := by
   show Fintype.card (Fin (2 ^ p.treeBits 0) × Fin (2 ^ p.layerHeight 0) × Fors.Node k a) ≤ _
   rw [Fintype.card_prod, Fintype.card_prod, Fintype.card_fin, Fintype.card_fin, ← mul_assoc]
-  exact Nat.mul_le_mul hp.instances_le (Fors.card_node_le hv)
+  exact Nat.mul_le_mul hp.instances_le (Fors.card_node_le k a)
 
 /-! ## The hashes of the forest -/
 
@@ -204,10 +224,9 @@ theorem Forest.card_node_le {T : ℕ} (hv : Forest.Valid T) :
 
 theorem Forest.card_shape_idx_le (hp : p.Valid) {T : ℕ} (hv : Forest.Valid T) (hT : T ≠ 1)
     (htrees : 2 ^ p.treeBits 0 ≤ 2 ^ 96) (hleaves : 2 ^ p.layerHeight 0 ≤ 2 ^ 32) :
-    Fintype.card (Forest.shape hv hT htrees hleaves).Idx ≤
-      2 ^ p.totalHeight * (3 * 2 ^ 32 + 1) := by
+    Fintype.card (Forest.shape hv hT htrees hleaves).Idx ≤ 2 ^ p.totalHeight * 59120 := by
   show Fintype.card (Fin (2 ^ p.treeBits 0) × Fin (2 ^ p.layerHeight 0) × Forest.Node T) ≤ _
   rw [Fintype.card_prod, Fintype.card_prod, Fintype.card_fin, Fintype.card_fin, ← mul_assoc]
-  exact Nat.mul_le_mul hp.instances_le ((Forest.card_node_le hv).trans (by norm_num))
+  exact Nat.mul_le_mul hp.instances_le (Forest.card_node_le hv)
 
 end Sphincs.LeanSphincs
