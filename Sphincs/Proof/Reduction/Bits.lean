@@ -1,6 +1,7 @@
 import Sphincs.Model.BitSecurity
 import Sphincs.Proof.Cover.ForsMoments
 import Sphincs.Proof.Cover.ForestMoments
+import Sphincs.Proof.Cover.Users
 import Sphincs.Proof.Reduction.Instances
 
 /-!
@@ -17,9 +18,52 @@ proof of a parameter set (`Fors.hasSecurityBits_of_certificate`,
 `Forest.hasSecurityBits_of_certificate`): the shape of the key is valid, the table lies above
 the moments of the few-time signature, the certificate holds, and its value gives the bits. All
 four are decided by evaluation.
+
+Bits among `2^ν` users are bits among every smaller number of users: the bound grows with the
+number of users (`coverMax_mono_users`, `forgeryBound_mono_users`). `HasSecurityBits.mono` is
+the same for the other arguments: fewer signatures per user, fewer bits and more counted work.
 -/
 
 open OracleComp OracleSpec ENNReal
+
+namespace Sphincs.MultiUser
+
+variable {PK SK Msg Sig Input Output : Type} [DecidableEq Input] [SampleableType Output]
+  [DecidableEq Msg] [DecidableEq Sig]
+  {scheme : SignatureScheme (RandomOracleModel.World Input Output) PK SK Msg Sig}
+
+/-- An adversary within `r` signatures per user is within every larger number. -/
+theorem HasRequestBound.mono {N : ℕ}
+    {adversary : Adversary (RandomOracleModel.World Input Output) PK Msg Sig N} {r r' : ℕ}
+    (hr : r ≤ r') (h : HasRequestBound scheme adversary r) :
+    HasRequestBound scheme adversary r' := by
+  unfold HasRequestBound at h ⊢
+  rw [probOutput_true_eq_probEvent] at h ⊢
+  exact le_antisymm probEvent_le_one
+    (h ▸ probEvent_mono fun _ _ ho user => (ho user).trans hr)
+
+/-- An adversary within `q` hash calls in mode `Z'` is within every larger number in every mode
+that counts less. -/
+theorem HasHashBound.mono {N : ℕ}
+    {adversary : Adversary (RandomOracleModel.World Input Output) PK Msg Sig N}
+    {Z Z' : Finset HashSource} {q q' : ℕ} (hZ : Z ⊆ Z') (hq : q ≤ q')
+    (h : HasHashBound scheme Z' adversary q) : HasHashBound scheme Z adversary q' := by
+  unfold HasHashBound at h ⊢
+  rw [probOutput_true_eq_probEvent] at h ⊢
+  exact le_antisymm probEvent_le_one
+    (h ▸ probEvent_mono fun _ _ ho =>
+      ((Finset.sum_le_sum_of_subset hZ).trans ho).trans hq)
+
+/-- **Bits of security are bits for fewer users, fewer signatures per user, fewer bits, and
+every mode that counts more work.** -/
+theorem HasSecurityBits.mono {Z Z' : Finset HashSource} {N N' r r' bits bits' : ℕ}
+    (hZ : Z ⊆ Z') (hN : N' ≤ N) (hr : r' ≤ r) (hb : bits' ≤ bits)
+    (h : HasSecurityBits scheme Z N r bits) : HasSecurityBits scheme Z' N' r' bits' :=
+  fun M hM q adversary hq hR hH =>
+    (h M (hM.trans hN) q adversary hq (hR.mono hr) (hH.mono hZ le_rfl)).trans
+      (ENNReal.div_le_div_left (pow_le_pow_right₀ (by norm_num) hb) _)
+
+end Sphincs.MultiUser
 
 namespace Sphincs.LeanSphincs
 
@@ -117,27 +161,41 @@ theorem forgeryBound_le_div {ν hashes qH bits : ℕ} {c : ℚ} (hq : 1 ≤ qH)
     _ ≤ qH * (1 / 2 ^ bits) := by gcongr
     _ = qH / 2 ^ bits := by rw [mul_one_div]
 
-/-- **FORS: from a bound on the largest covered fraction to bits.** -/
+/-- `forgeryBound` grows with the number of users. -/
+theorem forgeryBound_mono_users {N N' : ℕ} (hN : N' ≤ N) (qH hashes : ℕ) (c : ℝ≥0∞) :
+    forgeryBound N' qH hashes c ≤ forgeryBound N qH hashes c := by
+  have h1 : (N' : ℝ≥0∞) ≤ N := by exact_mod_cast hN
+  have h2 : ((N' * (N' - 1) / 2 : ℕ) : ℝ≥0∞) ≤ ((N * (N - 1) / 2 : ℕ) : ℝ≥0∞) := by
+    exact_mod_cast Nat.div_le_div_right (Nat.mul_le_mul hN (Nat.sub_le_sub_right hN 1))
+  unfold forgeryBound
+  gcongr
+
+/-- **FORS: from a bound on the largest covered fraction among `2^ν` users to bits among at most
+`2^ν` users.** -/
 theorem Fors.hasSecurityBits (hp : p.Valid) {k a : ℕ} (hv : Fors.Valid k a) {ν r bits : ℕ}
     {c : ℚ}
     (hc : coverMax (Fors.Covers (k := k) (a := a)) p.totalHeight p.keptHeight (2 ^ ν) r ≤
       ENNReal.ofReal (c : ℝ))
     (hb : GivesBits ν (p.hashes (3 * (k * 2 ^ a) + 1)) c bits) :
     HasSecurityBits (scheme p (fors k a)) adversaryWork (2 ^ ν) r bits :=
-  fun q adversary hq hR hH =>
-    (Fors.advantage_le_forgeryBound hp hv q r adversary hH hR hc).trans
-      (forgeryBound_le_div hq hb)
+  fun _ hN q adversary hq hR hH =>
+    ((Fors.advantage_le_forgeryBound hp hv q r adversary hH hR
+      ((coverMax_mono_users _ _ _ r hN).trans hc)).trans
+        (forgeryBound_mono_users hN q _ _)).trans (forgeryBound_le_div hq hb)
 
-/-- **The forest: from a bound on the largest covered fraction to bits.** -/
+/-- **The forest: from a bound on the largest covered fraction among `2^ν` users to bits among
+at most `2^ν` users.** -/
 theorem Forest.hasSecurityBits (hp : p.Valid) {T : ℕ} (hv : Forest.Valid T) (hT : T ≠ 1)
     {ν r bits : ℕ} {c : ℚ}
     (hc : coverMax (Forest.Covers (T := T)) p.totalHeight p.keptHeight (2 ^ ν) r ≤
       ENNReal.ofReal (c : ℝ))
     (hb : GivesBits ν (p.hashes 59120) c bits) :
     HasSecurityBits (scheme p (forest T)) adversaryWork (2 ^ ν) r bits :=
-  fun q adversary hq hR hH =>
-    (Forest.advantage_le_forgeryBound hp hv hT q r adversary hH hR hc).trans
-      (forgeryBound_le_div hq hb)
+  fun _ hN q adversary hq hR hH =>
+    have : Nonempty Forest.Mark := ⟨⟨0, fun _ => 0, fun _ => 0⟩⟩
+    ((Forest.advantage_le_forgeryBound hp hv hT q r adversary hH hR
+      ((coverMax_mono_users _ _ _ r hN).trans hc)).trans
+        (forgeryBound_mono_users hN q _ _)).trans (forgeryBound_le_div hq hb)
 
 /-! ## From a certificate -/
 

@@ -175,12 +175,6 @@ def HasRequestBound
     (adversary : Adversary (RandomOracleModel.World Input Output) PK Msg Sig N) (r : ℕ) : Prop :=
   Pr{let outcome ← game scheme adversary}[∀ user, outcome.requests user ≤ r] = 1
 
-/-- With probability one, all users together are asked for at most `q` signatures. -/
-def HasTotalRequestBound
-    (scheme : SignatureScheme (RandomOracleModel.World Input Output) PK SK Msg Sig)
-    (adversary : Adversary (RandomOracleModel.World Input Output) PK Msg Sig N) (q : ℕ) : Prop :=
-  Pr{let outcome ← game scheme adversary}[∑ user, outcome.requests user ≤ q] = 1
-
 /-- With probability one, the sources in `Z` make at most `q` hash calls in total. -/
 def HasHashBound
     (scheme : SignatureScheme (RandomOracleModel.World Input Output) PK SK Msg Sig)

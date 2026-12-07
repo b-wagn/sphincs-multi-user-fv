@@ -4,10 +4,12 @@ import Mathlib.Tactic.Eval
 /-!
 # The forest with 8 trees: the table of moments
 
-`table_8` holds the moments 1 to 8 of the fraction of the selections that `ℓ ≤ 170` signatures
-cover at one instance, rounded up to 49 bits. The compiler evaluates it; the kernel checks that
-it lies above the moments (`table_8_above`): it evaluates the packed columns of the tree once
-and compares all entries.
+`table_8` holds bounds on the moments 1 to 8 of the fraction of the selections that `ℓ ≤ 170`
+signatures cover at one instance, rounded up to 49 bits. The compiler evaluates it; the kernel
+checks that it lies above `momentTable 8` (`table_8_above`): it evaluates the packed columns of
+the tree once and compares all entries. `momentTable` is the moments but for two things: a
+WOTS key with more than 8 opened codewords counts as covering every codeword, and the counts of
+a WOTS key are rounded up. The table of FORS holds the moments themselves.
 
 A forest with another number of trees takes the same two declarations with its `T`. The moments
 of the forest are evaluated for up to 170 signatures and up to the moment 8

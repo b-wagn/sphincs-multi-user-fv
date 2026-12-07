@@ -1,7 +1,5 @@
 # Multi-user security of SPHINCS-style signatures: Lean 4 formalization
 
-**Note. Most of the Lean code here is not human reviewed yet. Take with a grain of salt. No guarantees are made.**
-
 Strong unforgeability among `N` users, without corruption, for the leanSphincs constructions of
 [sphincs.art](https://sphincs.art) in the random-oracle model. The aim is to compare the security
 level among `N` users of its two few-time signatures: FORS and the two-level forest of WOTS keys.
@@ -9,12 +7,17 @@ Built on [VCVio](https://github.com/Verified-zkEVM/VCVio).
 
 ## The result
 
-A scheme has `bits` bits of security among `N` users of whom each signs at most `r` times
-(`HasSecurityBits`, `Model/BitSecurity.lean`) if every adversary whose own hash calls and the
-verification of whose forgery take at most `q ≥ 1` hash calls wins with probability at most
-`q / 2^bits`. `Statements/Unforgeability.lean` proves, on a key of height 24, the bits of
-leanSphincs with FORS (24 trees of height 10) and with the forest (8 trees). An entry is
-`FORS / forest`; the header gives the key and the signatures per user. The full key:
+A scheme has `bits` bits of security among at most `N` users of whom each signs at most `r`
+times (`HasSecurityBits`, `Model/BitSecurity.lean`) if, for every number of users up to `N`,
+every adversary whose work is at most `q ≥ 1` wins with probability at most `q / 2^bits`. The
+work is a number of calls to the random oracle: those of the adversary itself and those of the
+verification of its forgery. Key generation, signing, computation and memory are not counted.
+
+`Statements/Unforgeability.lean` proves the bits of leanSphincs with FORS (24 trees of height
+10) and with the forest (8 trees). The key is one tree of height 24 under the code of 64 chains
+of 4 positions: the full key, and the key pruned to `2^8` and to `2^12` instances. The numbers
+of signatures per user are the limits that sphincs.art gives for one user, of each pair the
+smaller with FORS and the larger with the forest. An entry is `FORS / forest`. The full key:
 
 | users  | full, 293,000,000 | full, 336,700,000 |
 |--------|-------------------|-------------------|
@@ -24,21 +27,58 @@ leanSphincs with FORS (24 trees of height 10) and with the forest (8 trees). An 
 | `2^30` | 121 / 122         | 118 / 120         |
 | `2^40` | 118 / 118         | 116 / 117         |
 
-The key pruned to `2^8` and to `2^12` instances:
+The pruned keys:
 
-| users  | `2^8` kept, 7,099 | `2^8` kept, 8,154 | `2^12` kept, 101,900 |
-|--------|-------------------|-------------------|----------------------|
-| 1      | 125 / 125         | 125 / 125         | 125 / 125            |
-| `2^10` | 124 / 125         | 121 / 124         | 124 / 125            |
-| `2^20` | 120 / 122         | 117 / 120         | 121 / 123            |
-| `2^30` | 116 / 119         | 113 / 116         | 117 / 119            |
-| `2^40` | 113 / 115         | 111 / 113         | 114 / 116            |
+| users  | `2^8` kept, 7,099 | `2^8` kept, 8,154 | `2^12` kept, 101,900 | `2^12` kept, 116,600 |
+|--------|-------------------|-------------------|----------------------|----------------------|
+| 1      | 125 / 125         | 125 / 125         | 125 / 125            | 125 / 125            |
+| `2^10` | 124 / 125         | 121 / 124         | 124 / 125            | 122 / 124            |
+| `2^20` | 120 / 122         | 117 / 120         | 121 / 123            | 118 / 120            |
+| `2^30` | 116 / 119         | 113 / 116         | 117 / 119            | 115 / 117            |
+| `2^40` | 113 / 115         | 111 / 113         | 114 / 116            | 112 / 114            |
 
-Every entry is a theorem and a lower bound on the bits: the tables compare what is proved, not
-the true values. The generic bound for `N` users takes `log₂ N` bits from the bits of one user,
-40 bits at `2^40` users; here the entries at `2^40` users are between 7 and 14 below those at
-one user. At few users the entries are near 125 for both few-time signatures: there the bound
-is dominated by `6 / 2^128` per hash call, which does not depend on the few-time signature.
+Every entry is a theorem and a lower bound on the bits. No attack is formalized: the tables
+compare what is proved, not the true values.
+
+How to read the tables:
+
+* **Against a union bound.** A union bound over the users takes `log₂ N` bits from the bits of
+  one user, 40 bits at `2^40` users (it is not formalized here). The entries at `2^40` users
+  are 7 to 14 below those at one user.
+* **The entries at one user are capped.** No entry exceeds 125: the bound has a term
+  `6 / 2^128` per hash call that does not depend on the few-time signature, and at one user it
+  is the larger term in every entry but FORS at 336,700,000 signatures. What depends on the
+  few-time signature is the largest covered fraction (below). Its certified bounds fall by 8 to
+  21 bits from one user to `2^40` users, and they separate FORS and the forest where the whole
+  bits do not (`Proof/Parameters/Height24Fors.lean`, `Height24Forest.lean`).
+* **Each few-time signature at its own limit.** At `2^40` users, FORS has 118, 113 and 114
+  bits at its three limits, and the forest 117, 113 and 114 at its three. At an equal number of
+  signatures the forest is ahead by 0 to 3 bits.
+* **A term without an attack.** The last term of the bound (below) does not grow with the hash
+  calls, and bits hold for every `q ≥ 1`, so it counts in full. It lowers two entries at `2^40`
+  users by one bit: the forest on the full key at 293,000,000 signatures would have 119, and
+  FORS on the key with `2^12` instances at 101,900 signatures would have 115. For a key of
+  height `h` with one layer the term is a little above `N^2 · 2^(h - 224)`, so it allows fewer
+  than `224 - h - 2 log₂ N` bits: at most 119 at `2^40` users and 99 at `2^50` users with
+  these keys, whatever the few-time signature.
+
+### Which scheme
+
+`Scheme/LeanSphincs/` follows the Lean model of the FORS library of sphincs.art at version 3
+(commit `8fdce4c`), for a wider range of parameters. With FORS it is meant to be that scheme,
+hash call by hash call; the two were compared by reading, and no equivalence is proved.
+
+Version 3 has no forest. The forest here is the few-time signature of version 2.1 under the
+keys, the randomizers and the message digest of version 3. The forest scheme of version 2.1
+itself differs around the few-time signature: it derives the parameter and the randomizer by
+tweakable hashes, does not hash the root of the key into the message digest, and reads the
+index after the selection. So the theorems with the forest are about the forest of sphincs.art
+in the frame of its FORS scheme, which is what lets one proof cover both few-time signatures,
+and not about a scheme that sphincs.art specifies.
+
+The limits of sphincs.art are numbers of signatures at which it claims 127 bits for one user,
+counting every hash call of its game, those of key generation and signing included. The bits
+here count fewer calls as work, so 125 here and 127 there are not the same measure.
 
 ### The bound behind the bits
 
@@ -53,13 +93,13 @@ qH · (coverMax + 6 / 2^128 + 2 N / 2^256) + N (N - 1) / 2 · (2 hashes + 2 + 4 
 
 (`forgeryBound`; `Fors.advantage_le_forgeryBound` and `Forest.advantage_le_forgeryBound` in
 `Proof/Reduction/Instances.lean`). `coverMax` is the expected largest fraction of digests that
-the `r` signatures of one of the `N` keys cover (`Proof/Cover/Covered.lean`); it is the only
-term that depends on the few-time signature, on the pruning and on the number of signatures.
+the `r` signatures of one of the `N` keys cover (`Proof/Cover/Covered.lean`); it carries the
+dependence on the few-time signature, on the pruning and on the number of signatures.
 Certified upper bounds on it are in `Proof/Parameters/Height24Fors.lean` and
-`Height24Forest.lean`: they compare the two few-time signatures more finely than whole bits do.
-`hashes` is a bound on the number of hashes of a key (`Params.hashes`,
+`Height24Forest.lean`. `hashes` is a bound on the number of hashes of a key (`Params.hashes`,
 `Proof/Reduction/Count.lean`): about `2^(h + 32)` for a key of height `h` with one layer, and
-below `2^(h + 35)` for every valid key.
+below `2^(h + 35)` for every valid key with FORS or the forest. It depends on the size of the
+few-time signature too, but little.
 
 Two users may have the same 128-bit parameter; the last term is what this costs. With
 probability `N (N - 1) / 2 / 2^128` two users do, and then a hash call can meet a hash of both
@@ -68,28 +108,41 @@ probability `N (N - 1) / 2 / 2^128` two users do, and then a hash call can meet 
 replaces the hashes of the keys by independent labels, which asks that two users with the same
 parameter hash different inputs everywhere. It counts every hash of a key, most of them the
 `2^32` encodings of every WOTS+C key, whether or not a signer computes them. At `2^40` users
-with keys of height 24 it is about `2^-120`: below every entry of `coverMax` there, but not far
-below the smallest (`0.63 / 2^119`).
+with keys of height 24 it is about `2^-120`. No attack stands behind it.
 
 ### Completeness
 
 The scheme fails if some signing request is answered by `⊥` or by a signature that does not
 verify (`HasCompletenessError`, `Model/Completeness.lean`). `Statements/Completeness.lean`
 proves that this happens with probability at most `2^-245000` for a key that keeps every index
-and at most `2^-64000` when at most 16 levels are pruned, under the two codes of sphincs.art,
-for every number of users and every adversary, whatever its numbers of requests and hash calls.
-The error comes from `⊥` alone: a signature that the signer returns verifies, under every hash
-function. The bound behind the numbers (`completenessError`, `Proof/Completeness/Error.lean`)
-counts every walk of randomizers that a signer could take, so it says nothing for a key with 23
-or more pruned levels.
+and at most `2^-64000` when at most 16 levels are pruned: with FORS of any size or the forest
+of at most 64 trees, under the two codes of sphincs.art (version 3; version 2.1 has the first
+only), for every number of users and every adversary, whatever the bounds on its requests and
+its hash calls. The error comes from `⊥` alone: a signature that the signer returns verifies,
+under every hash function. The bound behind the numbers (`completenessError`,
+`Proof/Completeness/Error.lean`) counts every walk of randomizers that a signer could take, so
+it says nothing for a key with 23 or more pruned levels.
+
+### What the theorems do not say
+
+* **No lower bound.** Nothing here shows that an entry cannot be improved, and no attack is
+  formalized.
+* **The work includes the verification.** Verifying a forgery takes a few hundred hash calls
+  with these keys, so `q` is never small. For an adversary that makes `q'` hash calls itself
+  the theorems give `(q' + V) / 2^bits`, with `V` the calls of the verification, which no
+  theorem here bounds.
+* **Classical random-oracle model.** One oracle on byte strings stands for every use of the
+  hash function. There is no statement for quantum adversaries.
+* **Messages of 32 bytes.** Hashing a longer message first is outside the theorems. Signatures
+  are structured values; their encoding as bytes is not modelled.
 
 ## Other parameters
 
 The proofs do not depend on the sizes. The reduction holds for every valid shape of the key
-(`Params.Valid`: height up to 32, any number of layers, any pruning, any WOTS+C code whose
-digits cover 128 bits), for FORS with any `k` trees of height `a` with `k · 2^a ≤ 2^32`, and
-for the forest with 2 to 8 trees. What the scheme itself fixes is fixed here too: nodes of 128
-bits, counters of 32 bits, and the inner sizes of the forest.
+(`Params.Valid`: height up to 32, any number of layers, any pruning inside the top layer, any
+WOTS+C code whose digits cover 128 bits), for FORS with any `k` trees of height `a` with
+`k · 2^a ≤ 2^32`, and for the forest with 2 to 8 trees. What the scheme itself fixes is fixed
+here too: nodes of 128 bits, counters of 32 bits, and the inner sizes of the forest.
 
 A parameter set is specific only in its numbers, and these are checked by the kernel by
 evaluation. Adding one takes no new proof:
@@ -118,10 +171,11 @@ evaluation. Adding one takes no new proof:
 
 The key pruned to `2^12` instances was added this way. A search takes under half a minute and
 the kernel checks a certificate in about 20 seconds. A table has a row for every number of
-signatures at one instance up to 170. A certificate counts an instance with more signatures
-than the last row as covered entirely: it needs `r < 172 · 2^b`, and it is good only if the
-signatures per kept instance, `r / 2^b`, are well below 170 (here they are 17 to 32). A table
-of FORS can be given more rows; the moments of the forest are evaluated up to 170.
+signatures at one instance up to 170. A certificate reads the rows up to a last one, `L`, and
+counts an instance with more signatures as covered entirely: it needs `r < (L + 2) · 2^b`, and
+it is good only if the signatures per kept instance, `r / 2^b`, are well below `L` (here they
+are 17 to 32, with `L` 140 or 170). A table of FORS can be given more rows; the moments of the
+forest are evaluated up to 170.
 
 The numbers of `Statements/Completeness.lean` are for the two codes of sphincs.art. Another
 code needs the number of its codewords, one evaluation as in
@@ -135,7 +189,7 @@ lake build
 ```
 
 Toolchain `leanprover/lean4:v4.34.0`, VCVio pinned in `lakefile.toml`. The tables and
-certificates of `Proof/Parameters/` are checked by the kernel (`decide +kernel`): about ten
+certificates of `Proof/Parameters/` are checked by the kernel (`decide +kernel`): about 13
 minutes when the two files of certificates build side by side, each with about 4.5 GB of
 memory. The rest of the library builds in a few minutes.
 
@@ -153,7 +207,7 @@ memory. The rest of the library builds in a few minutes.
   `WotsC.lean`, `Merkle.lean` (the trees of the hypertree, pruning),
   `FewTime.lean` with its two instances `Fors.lean` and `Forest.lean`,
   `Scheme.lean` (the signature scheme).
-* `Sphincs/Statements/` — the theorems, each with its axioms pinned:
+* `Sphincs/Statements/` — the theorems (`Proof/Axioms.lean` prints the axioms of every one):
   `Unforgeability.lean` (the bits of security among `N` users, with FORS and with the forest),
   `Completeness.lean` (a signing request fails with negligible probability; a signature that
   the signer returns verifies under every hash function).
@@ -178,8 +232,8 @@ memory. The rest of the library builds in a few minutes.
   moments of the levels of an instance, and the moments of both few-time signatures:
   `ForsMoments.lean` for FORS; `Compose.lean`, `Packed.lean`, `Grid.lean` and `Forest*.lean`
   for the forest, whose moments are composed from those of one WOTS key. `Certificate.lean`
-  turns a table of moments and an evaluation of the bound into a bound on `coverMax`, and
-  `Search.lean` finds the evaluation),
+  turns a table of moments and an evaluation of the bound into a bound on `coverMax`,
+  `Search.lean` finds the evaluation, and `Users.lean` shows that fewer users cover less),
   `Parameters/` (everything that is specific to a parameter set, all of it checked by
   evaluation: `Fors24x10.lean` and `Forest8.lean` hold the tables of moments of the two
   few-time signatures, `Height24Fors.lean` and `Height24Forest.lean` the certificates for the

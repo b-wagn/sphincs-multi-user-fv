@@ -6,7 +6,7 @@ import Sphincs.Scheme.LeanSphincs.WotsC
 Every layer is made of Merkle trees over WOTS+C keys. The single tree of the top layer is pruned:
 key generation builds the kept subtree, whose position the public parameter fixes, and hashes its
 root with one surrogate sibling per level up to the root. A surrogate is derived from the seed.
-The verifier does not know which subtree is kept.
+Verification does not check that the index lies in the kept subtree.
 -/
 
 open OracleComp OracleSpec

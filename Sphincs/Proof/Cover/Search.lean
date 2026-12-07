@@ -7,10 +7,11 @@ A `Certificate` names a tuning of `momentBound` and a value that the kernel then
 file finds them: `Search.tune` looks for a tuning with a small bound, and `Search.certificate`
 prints the certificate as a theorem to paste.
 
-    #eval Search.certificate "full_users40" "table_24_10" table_24_10
-      (h := 24) (b := 24) (ν := 40) (r := 293000000)
+    #eval Search.certificate "full_293M_users40" "table_24_10" table_24_10
+      (h := 24) (b := 24) (ν := 40) (r := 293000000) (L := 140)
 
-No proof uses this file. A poor tuning gives a weaker bound and never a wrong one.
+The last level `L` is the last row of the table unless given. No proof uses this file. A poor
+tuning gives a weaker bound and never a wrong one.
 -/
 
 namespace Sphincs.Cover.Search

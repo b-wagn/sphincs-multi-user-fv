@@ -5,8 +5,9 @@ import Sphincs.Scheme.LeanSphincs.Hashing
 
 Under every bottom leaf of the hypertree sits one instance of a few-time signature. The message
 digest selects the instance and, inside it, what the signature opens; the WOTS+C key of the leaf
-signs the key of the instance. sphincs.art has two few-time signatures: FORS (`Fors.lean`) and a
-two-level forest of WOTS keys (`Forest.lean`).
+signs the key of the instance. sphincs.art has had two few-time signatures: FORS (`Fors.lean`)
+and, in version 2.1, a two-level forest of WOTS keys (`Forest.lean`). `Parameters.lean` says
+which version the rest of the scheme follows.
 -/
 
 open OracleComp OracleSpec

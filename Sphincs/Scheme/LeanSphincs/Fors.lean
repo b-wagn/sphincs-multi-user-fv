@@ -3,9 +3,9 @@ import Sphincs.Scheme.LeanSphincs.FewTime
 /-!
 # leanSphincs: FORS
 
-The few-time signature of FIPS 205: `k` trees of `2^a` leaves, a leaf being the hash of a secret.
-A signature opens one leaf per tree; the key of an instance is one hash of the `k` roots. The
-secrets are derived two per hash.
+FORS as in FIPS 205: `k` trees of `2^a` leaves, a leaf being the hash of a secret. A signature
+opens one leaf per tree; the key of an instance is one hash of the `k` roots. Unlike in
+FIPS 205, the secrets are derived two per hash, as in version 3 of sphincs.art.
 -/
 
 open OracleComp OracleSpec

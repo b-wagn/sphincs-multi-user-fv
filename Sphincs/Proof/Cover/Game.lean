@@ -10,8 +10,10 @@ uniform digest. Every user signs at most `r` times and the adversary has `q` tri
 try is covered by the signatures of its user.
 
 The adversary wins with probability at most `q · E[max_u Y_u]`, where `Y_u` is the covered
-fraction of user `u` after `r` signatures. This is what an adversary reaches that first asks for
-every signature and then tries against the user with the largest covered fraction.
+fraction of user `u` after `r` signatures. An adversary that first asks for every signature and
+then tries against the user with the largest covered fraction wins with probability
+`E[1 - (1 - max_u Y_u) ^ q]`, which is close to the bound while `q · max_u Y_u` is small. Only the
+upper bound is proved here.
 -/
 
 open OracleComp OracleSpec ENNReal OracleComp.EvalDist

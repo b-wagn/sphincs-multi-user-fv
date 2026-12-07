@@ -16,6 +16,22 @@ one of two shapes:
 Every leaf of a layer is a WOTS+C key of `v` chains of `2^w` positions with digit sum `T`. Under
 every bottom leaf sits an instance of a few-time signature (`FewTime`): FORS, or a two-level
 forest of WOTS keys. Its sizes are not part of `Params`.
+
+## Which leanSphincs
+
+The files of this directory follow the Lean model of the FORS library of sphincs.art at
+version 3 (`formal/sphincs/FORS/Scheme.lean`, commit `8fdce4c`), for a wider range of
+parameters: with FORS, the keys, the randomizers, the message digest, WOTS+C and the trees are
+meant to make the same hash calls on the same bytes. The two were compared by reading; no
+equivalence is proved.
+
+Version 3 has no forest. `Forest.lean` is the few-time signature of version 2.1, here under the
+keys, the randomizers and the message digest of version 3. The forest scheme of version 2.1
+itself is a different scheme around the same few-time signature: it derives the parameter and
+the randomizer by tweakable hashes, does not hash the root of the key into the message digest,
+and reads the index after the selection. So the scheme with the forest is not a scheme of
+sphincs.art: it is its forest in the frame of its FORS scheme, which is what lets the two
+few-time signatures be compared under one proof.
 -/
 
 namespace Sphincs.LeanSphincs

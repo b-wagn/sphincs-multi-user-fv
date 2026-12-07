@@ -6,9 +6,11 @@ import Sphincs.Proof.Parameters.Forest8
 Certificates (`Cover/Certificate.lean`) for the forest with 8 trees, among `2^ν` users for
 `ν = 0, 10, 20, 30, 40`: for the full key at 293,000,000 and at 336,700,000 signatures per user,
 for the key pruned to `2^8` instances at 7,099 and at 8,154 signatures, and for the key pruned to
-`2^12` instances at 101,900 signatures. The kernel checks each by evaluation. By `coverMax_le` a
-certificate with the value `q` says `coverMax ≤ q`: the expected largest fraction of digests that
-the signatures of one of the users cover is at most
+`2^12` instances at 101,900 and at 116,600 signatures. These are the limits of sphincs.art for one
+user: of each pair the smaller is the limit with FORS, the larger the limit with the forest. The
+kernel checks each certificate by evaluation. By `coverMax_le` a certificate with the value `q`
+says `coverMax ≤ q`: the expected largest fraction of digests that the signatures of one of the
+users cover is at most
 
 | users  | full, 293,000,000 | full, 336,700,000 |
 |--------|-------------------|-------------------|
@@ -20,16 +22,16 @@ the signatures of one of the users cover is at most
 
 on the full key, and on the pruned keys at most
 
-| users  | `2^8` kept, 7,099 | `2^8` kept, 8,154 | `2^12` kept, 101,900 |
-|--------|-------------------|-------------------|----------------------|
-| 1      | `0.742 / 2^136`   | `0.603 / 2^132`   | `0.826 / 2^135`      |
-| `2^10` | `0.739 / 2^128`   | `0.926 / 2^125`   | `0.680 / 2^128`      |
-| `2^20` | `0.837 / 2^123`   | `0.903 / 2^120`   | `0.574 / 2^123`      |
-| `2^30` | `0.857 / 2^119`   | `0.828 / 2^116`   | `0.507 / 2^119`      |
-| `2^40` | `0.534 / 2^115`   | `0.947 / 2^113`   | `0.578 / 2^116`      |
+| users  | `2^8` kept, 7,099 | `2^8` kept, 8,154 | `2^12` kept, 101,900 | `2^12` kept, 116,600 |
+|--------|-------------------|-------------------|----------------------|----------------------|
+| 1      | `0.742 / 2^136`   | `0.603 / 2^132`   | `0.826 / 2^135`      | `0.579 / 2^131`      |
+| `2^10` | `0.739 / 2^128`   | `0.926 / 2^125`   | `0.680 / 2^128`      | `0.711 / 2^125`      |
+| `2^20` | `0.837 / 2^123`   | `0.903 / 2^120`   | `0.574 / 2^123`      | `0.529 / 2^120`      |
+| `2^30` | `0.857 / 2^119`   | `0.828 / 2^116`   | `0.507 / 2^119`      | `0.847 / 2^117`      |
+| `2^40` | `0.534 / 2^115`   | `0.947 / 2^113`   | `0.578 / 2^116`      | `0.893 / 2^114`      |
 
-One user is the baseline; the generic bound for `N` users is `N` times it. The tunings were
-found by `Search.certificate` (`Cover/Search.lean`).
+One user is the baseline: a union bound over `N` users would give `N` times it. The tunings
+were found by `Search.certificate` (`Cover/Search.lean`).
 -/
 
 open scoped ENNReal
@@ -169,6 +171,33 @@ theorem kept12_101900_users30 :
 theorem kept12_101900_users40 :
     Certificate table_8 (h := 24) (b := 12) (ν := 40) (r := 101900)
       { θ := 3 / 2 ^ 95, σ := 1706, L := 170 } (578 / 1000 / 2 ^ 116) := by
+  decide +kernel
+
+/-! ## The key pruned to `2^12` instances, 116,600 signatures -/
+
+theorem kept12_116600_users0 :
+    Certificate table_8 (h := 24) (b := 12) (ν := 0) (r := 116600)
+      { θ := 1 / 2 ^ 256, σ := 1, L := 170 } (579 / 1000 / 2 ^ 131) := by
+  decide +kernel
+
+theorem kept12_116600_users10 :
+    Certificate table_8 (h := 24) (b := 12) (ν := 10) (r := 116600)
+      { θ := 5 / 2 ^ 105, σ := 402, L := 170 } (711 / 1000 / 2 ^ 125) := by
+  decide +kernel
+
+theorem kept12_116600_users20 :
+    Certificate table_8 (h := 24) (b := 12) (ν := 20) (r := 116600)
+      { θ := 5 / 2 ^ 100, σ := 838, L := 170 } (529 / 1000 / 2 ^ 120) := by
+  decide +kernel
+
+theorem kept12_116600_users30 :
+    Certificate table_8 (h := 24) (b := 12) (ν := 30) (r := 116600)
+      { θ := 1 / 2 ^ 94, σ := 1258, L := 170 } (847 / 1000 / 2 ^ 117) := by
+  decide +kernel
+
+theorem kept12_116600_users40 :
+    Certificate table_8 (h := 24) (b := 12) (ν := 40) (r := 116600)
+      { θ := 5 / 2 ^ 93, σ := 1704, L := 170 } (893 / 1000 / 2 ^ 114) := by
   decide +kernel
 
 /-- A certificate as a bound on `coverMax`. -/

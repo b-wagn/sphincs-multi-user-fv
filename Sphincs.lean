@@ -36,6 +36,7 @@ import Sphincs.Proof.Cover.Moments
 import Sphincs.Proof.Cover.MomentBound
 import Sphincs.Proof.Cover.Certificate
 import Sphincs.Proof.Cover.Search
+import Sphincs.Proof.Cover.Users
 import Sphincs.Proof.Cover.Hit
 import Sphincs.Proof.Cover.ForsMoments
 import Sphincs.Proof.Parameters.Fors24x10
@@ -145,3 +146,4 @@ import Sphincs.Proof.Reduction.Bits
 import Sphincs.Proof.Completeness.Schemes
 import Sphincs.Statements.Completeness
 import Sphincs.Statements.Unforgeability
+import Sphincs.Proof.Axioms
