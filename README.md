@@ -1,5 +1,7 @@
 # Multi-user security of SPHINCS-style signatures: Lean 4 formalization
 
+**Note. Not human reviewed. No promises made. Use at your own risk.**
+
 Strong unforgeability among `N` users, without corruption, for the leanSphincs constructions of
 [sphincs.art](https://sphincs.art) in the random-oracle model. The aim is to compare the security
 level among `N` users of its two few-time signatures: FORS and the two-level forest of WOTS keys.
